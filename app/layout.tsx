@@ -6,8 +6,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Simli App",
-  description: "create-simli-app (Gemini): a Gemini Live API voice agent with a Simli avatar",
+  title: "Meet your crypto guide",
+  description: "Meet your crypto guide — real-time voice and video avatar",
 };
 
 export default function RootLayout({
