@@ -1,3 +1,4 @@
+import { loadAvatarConfig } from "@/app/avatar";
 import {
   SESSION_MAX_SECONDS,
   SIMLI_MAX_IDLE_SECONDS,
@@ -7,7 +8,6 @@ import {
   noStoreJson,
   rejectUnlessSessionsAllowed,
   requireEnv,
-  simliFaceId,
 } from "@/lib/server-env";
 
 /**
@@ -27,7 +27,7 @@ export async function POST() {
   let faceId: string;
   try {
     apiKey = requireEnv("SIMLI_API_KEY");
-    faceId = simliFaceId();
+    faceId = loadAvatarConfig().faceId;
   } catch (err) {
     return configErrorResponse(err);
   }

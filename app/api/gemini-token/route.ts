@@ -1,5 +1,5 @@
 import { ApiError, GoogleGenAI, Modality } from "@google/genai";
-import { avatar } from "@/app/avatar";
+import { loadAvatarConfig, type AvatarConfig } from "@/app/avatar";
 import {
   SESSION_MAX_SECONDS,
   UPSTREAM_TIMEOUT_MS,
@@ -46,8 +46,10 @@ export async function POST() {
   if (refused) return refused;
 
   let apiKey: string;
+  let avatar: AvatarConfig;
   try {
     apiKey = requireEnv("GEMINI_API_KEY");
+    avatar = loadAvatarConfig();
   } catch (err) {
     return configErrorResponse(err);
   }
