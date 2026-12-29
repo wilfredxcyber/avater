@@ -1,6 +1,8 @@
 "use client";
 
 import IconSparkleLoader from "@/media/IconSparkleLoader";
+import annaPreview from "@/media/anna-preview.jpg";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogLevel, SimliClient } from "simli-client";
 import DottedFace from "./Components/DottedFace";
@@ -35,6 +37,7 @@ type Status = "idle" | "starting" | "live";
 
 interface SimliGeminiProps {
   avatarName: string;
+  embed?: boolean;
 }
 
 // Live API endpoint for ephemeral tokens (v1beta, "Constrained", token in access_token).
@@ -71,7 +74,7 @@ async function routeError(res: Response, what: string, ErrorType: new (message: 
 
 const utf8 = new TextDecoder();
 
-export default function SimliGemini({ avatarName }: SimliGeminiProps) {
+export default function SimliGemini({ avatarName, embed = false }: SimliGeminiProps) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [speaking, setSpeaking] = useState(false);
@@ -314,6 +317,64 @@ export default function SimliGemini({ avatarName }: SimliGeminiProps) {
   }, [cleanup]);
 
   const showDottedFace = status === "idle";
+
+  if (embed) {
+    return (
+      <div className="relative w-full aspect-video overflow-hidden bg-black">
+        {showDottedFace && (
+          <Image
+            src={annaPreview}
+            alt={avatarName}
+            fill
+            sizes="(max-width: 768px) 100vw, 520px"
+            className="object-cover"
+            priority
+          />
+        )}
+        <div className={cn("w-full h-full transition-opacity duration-300", showDottedFace ? "opacity-0 pointer-events-none" : "opacity-100")}>
+          <VideoBox video={videoRef} audio={audioRef} />
+        </div>
+
+        <div className="absolute inset-x-0 bottom-4 flex flex-col items-center px-4 pointer-events-none">
+          {status === "idle" ? (
+            <button
+              onClick={start}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white text-black px-5 py-2.5 text-sm font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+              <span>Start talking</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => end()}
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-red text-white px-5 py-2.5 text-sm font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
+            >
+              {status === "starting" ? (
+                <IconSparkleLoader className="h-[18px] w-auto animate-loader" />
+              ) : (
+                <span>Stop</span>
+              )}
+            </button>
+          )}
+
+          {status === "live" && (
+            <p className="mt-2 rounded-full bg-black/60 px-3 py-1 font-abc-repro-mono text-[11px] text-gray-200 backdrop-blur-sm" aria-live="polite">
+              {speaking ? `${avatarName} is speaking…` : "Listening…"}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="mt-2 max-w-[90%] rounded-lg bg-black/80 px-3 py-1.5 text-center text-xs text-red">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">
