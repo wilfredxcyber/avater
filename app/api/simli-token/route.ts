@@ -4,9 +4,9 @@ import {
   SIMLI_MAX_IDLE_SECONDS,
   UPSTREAM_TIMEOUT_MS,
   configErrorResponse,
+  enforcePublicSessionLimits,
   errorResponse,
   noStoreJson,
-  rejectUnlessSessionsAllowed,
   requireEnv,
 } from "@/lib/server-env";
 
@@ -18,10 +18,9 @@ import {
  * simli-client) so the request can have a timeout.
  * Docs: https://docs.simli.com/api-reference/javascript
  */
-export async function POST() {
-  // TODO before deploying: check the user's session / rate limit here (see README "Before you deploy").
-  const refused = rejectUnlessSessionsAllowed();
-  if (refused) return refused;
+export async function POST(req: Request) {
+  const limited = enforcePublicSessionLimits(req, "simli");
+  if (limited) return limited;
 
   let apiKey: string;
   let faceId: string;

@@ -7,9 +7,9 @@ export const isProduction = process.env.NODE_ENV === "production";
  * Gemini (the ephemeral token's expireTime). Gemini Live connections last about 10 minutes
  * anyway (it sends goAway first), so 600 is also the longest a single connection runs.
  */
-export const SESSION_MAX_SECONDS = 600;
+export const SESSION_MAX_SECONDS = 120;
 /** Simli ends the session after this many seconds without audio. */
-export const SIMLI_MAX_IDLE_SECONDS = 180;
+export const SIMLI_MAX_IDLE_SECONDS = 90;
 /** Timeout for every request this server makes to Simli or Google. */
 export const UPSTREAM_TIMEOUT_MS = 10_000;
 
@@ -69,23 +69,73 @@ export function configErrorResponse(err: unknown): Response {
   throw err;
 }
 
+const VISITOR_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const MAX_SESSIONS_PER_VISITOR = 3;
+const MAX_SESSIONS_PER_DAY = 40;
+
+type RateBucket = {
+  dayKey: string;
+  dailyCount: number;
+  visitors: Map<string, number[]>;
+};
+
+const globalRateState = globalThis as typeof globalThis & {
+  __simliRateBuckets?: Record<"simli" | "gemini", RateBucket>;
+};
+
+function getBucket(name: "simli" | "gemini"): RateBucket {
+  if (!globalRateState.__simliRateBuckets) {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    globalRateState.__simliRateBuckets = {
+      simli: { dayKey, dailyCount: 0, visitors: new Map() },
+      gemini: { dayKey, dailyCount: 0, visitors: new Map() },
+    };
+  }
+  const bucket = globalRateState.__simliRateBuckets[name];
+  const today = new Date().toISOString().slice(0, 10);
+  if (bucket.dayKey !== today) {
+    bucket.dayKey = today;
+    bucket.dailyCount = 0;
+    bucket.visitors.clear();
+  }
+  return bucket;
+}
+
+function getVisitorIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "local";
+}
+
 /**
- * Fail closed in production: session routes spend money, so they refuse to run
- * unauthenticated in production unless ALLOW_UNAUTHENTICATED_SESSIONS="true".
- * Returns a 403 response to send, or null to continue.
- *
- * TODO before deploying: replace this with your app's real auth check (signed-in
- * user, per-user/IP rate limit) and then remove ALLOW_UNAUTHENTICATED_SESSIONS.
+ * Server-side protection for public visitors: enforces a per-visitor hourly limit
+ * and a daily total limit across all visitors.
  */
-export function rejectUnlessSessionsAllowed(): Response | null {
-  if (isProduction && process.env.ALLOW_UNAUTHENTICATED_SESSIONS !== "true") {
-    console.error(
-      "Session route refused: add auth/rate limiting (see README 'Before you deploy') or set ALLOW_UNAUTHENTICATED_SESSIONS=true.",
-    );
+export function enforcePublicSessionLimits(req: Request, name: "simli" | "gemini"): Response | null {
+  const bucket = getBucket(name);
+  if (bucket.dailyCount >= MAX_SESSIONS_PER_DAY) {
     return noStoreJson(
-      { error: "Sessions are disabled on this deployment until authentication is configured." },
-      403,
+      { error: "Daily demo limit reached. Please try again tomorrow." },
+      429,
     );
   }
+
+  const now = Date.now();
+  const ip = getVisitorIp(req);
+  const recent = (bucket.visitors.get(ip) ?? []).filter((ts) => now - ts < VISITOR_WINDOW_MS);
+  if (recent.length >= MAX_SESSIONS_PER_VISITOR) {
+    bucket.visitors.set(ip, recent);
+    return noStoreJson(
+      { error: "Too many sessions from your connection. Please wait an hour and try again." },
+      429,
+    );
+  }
+
+  recent.push(now);
+  bucket.visitors.set(ip, recent);
+  bucket.dailyCount += 1;
   return null;
 }

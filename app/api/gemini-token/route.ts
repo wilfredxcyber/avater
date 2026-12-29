@@ -4,9 +4,9 @@ import {
   SESSION_MAX_SECONDS,
   UPSTREAM_TIMEOUT_MS,
   configErrorResponse,
+  enforcePublicSessionLimits,
   errorResponse,
   noStoreJson,
-  rejectUnlessSessionsAllowed,
   requireEnv,
 } from "@/lib/server-env";
 
@@ -40,10 +40,9 @@ const NEW_SESSION_WINDOW_MS = 60_000;
 /** A few seconds after Simli's own maxSessionLength, so the page normally ends first. */
 const TOKEN_LIFETIME_MS = (SESSION_MAX_SECONDS + 15) * 1000;
 
-export async function POST() {
-  // TODO before deploying: check the user's session / rate limit here (see README "Before you deploy").
-  const refused = rejectUnlessSessionsAllowed();
-  if (refused) return refused;
+export async function POST(req: Request) {
+  const limited = enforcePublicSessionLimits(req, "gemini");
+  if (limited) return limited;
 
   let apiKey: string;
   let avatar: AvatarConfig;
