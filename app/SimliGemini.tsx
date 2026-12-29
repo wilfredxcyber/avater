@@ -319,8 +319,15 @@ export default function SimliGemini({ avatarName, embed = false }: SimliGeminiPr
   const showDottedFace = status === "idle";
 
   if (embed) {
+    const ringClass =
+      status === "starting" || (status === "live" && speaking)
+        ? "ring-2 ring-inset ring-sky-400/90"
+        : status === "live"
+          ? "ring-2 ring-inset ring-amber-400/90"
+          : "";
+
     return (
-      <div className="relative w-full aspect-video overflow-hidden bg-black">
+      <div className={cn("relative w-full aspect-video overflow-hidden bg-black transition-all duration-300", ringClass)}>
         {showDottedFace && (
           <Image
             src={annaPreview}
@@ -335,8 +342,21 @@ export default function SimliGemini({ avatarName, embed = false }: SimliGeminiPr
           <VideoBox video={videoRef} audio={audioRef} />
         </div>
 
-        <div className="absolute inset-x-0 bottom-4 flex flex-col items-center px-4 pointer-events-none">
-          {status === "idle" ? (
+        {status === "live" && (
+          <div className="absolute top-3 left-3 pointer-events-none">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+              <span>Voice call</span>
+            </span>
+          </div>
+        )}
+
+        {status === "idle" ? (
+          <div className="absolute inset-x-0 bottom-4 flex flex-col items-center px-4 pointer-events-none">
             <button
               onClick={start}
               className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white text-black px-5 py-2.5 text-sm font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
@@ -348,30 +368,56 @@ export default function SimliGemini({ avatarName, embed = false }: SimliGeminiPr
               </svg>
               <span>Start talking</span>
             </button>
-          ) : (
+            {error && (
+              <p role="alert" className="mt-2 max-w-[90%] rounded-lg bg-black/80 px-3 py-1.5 text-center text-xs text-red">
+                {error}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 pointer-events-none">
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-black/60 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-sm" aria-live="polite">
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full shrink-0",
+                  status === "starting" || speaking ? "bg-sky-400 animate-pulse" : "bg-amber-400",
+                )}
+              />
+              <span>
+                {status === "starting"
+                  ? `Connecting to ${avatarName}…`
+                  : speaking
+                    ? `${avatarName} is speaking`
+                    : `${avatarName} can hear you`}
+              </span>
+              {status === "live" && (
+                <span className="hidden sm:inline-block h-1.5 w-14 overflow-hidden rounded-full bg-white/20">
+                  <span
+                    className={cn(
+                      "block h-full rounded-full transition-all duration-300",
+                      speaking ? "w-4/5 bg-sky-400 animate-pulse" : "w-3/5 bg-amber-400",
+                    )}
+                  />
+                </span>
+              )}
+            </div>
+
             <button
               onClick={() => end()}
-              className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-red text-white px-5 py-2.5 text-sm font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white text-black px-4 py-2 text-xs sm:text-sm font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
             >
-              {status === "starting" ? (
-                <IconSparkleLoader className="h-[18px] w-auto animate-loader" />
-              ) : (
-                <span>Stop</span>
-              )}
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="2" x2="22" y1="2" y2="22" />
+                <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+                <path d="M5 10v2a7 7 0 0 0 12 5" />
+                <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+                <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+              <span>End conversation</span>
             </button>
-          )}
-
-          {status === "live" && (
-            <p className="mt-2 rounded-full bg-black/60 px-3 py-1 font-abc-repro-mono text-[11px] text-gray-200 backdrop-blur-sm" aria-live="polite">
-              {speaking ? `${avatarName} is speaking…` : "Listening…"}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="mt-2 max-w-[90%] rounded-lg bg-black/80 px-3 py-1.5 text-center text-xs text-red">
-              {error}
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     );
   }
